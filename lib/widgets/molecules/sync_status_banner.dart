@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:link_chest/services/sync/sync_service.dart';
 import 'package:link_chest/utils/shared/sync_ui_helpers.dart';
@@ -7,7 +5,8 @@ import 'package:link_chest/widgets/pages/login_page.dart';
 import 'package:link_chest/widgets/molecules/sync_error_sheet.dart';
 
 /// Banner de estado de sincronización en la pantalla principal.
-/// Prioridad: needsLogin → errores → offline → syncing (>1 s) → nada.
+/// Prioridad: needsLogin → errores → offline → nada.
+/// El estado «syncing» se muestra como indicador junto al FAB, no aquí.
 class SyncStatusBanner extends StatefulWidget {
   const SyncStatusBanner({super.key});
 
@@ -16,8 +15,6 @@ class SyncStatusBanner extends StatefulWidget {
 }
 
 class _SyncStatusBannerState extends State<SyncStatusBanner> {
-  Timer? _syncDelay;
-  bool _showSyncing = false;
   SyncService? _sync;
 
   @override
@@ -25,37 +22,16 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
     super.initState();
     _sync = SyncService.instance;
     _sync!.addListener(_onSyncChanged);
-    _updateSyncingDelay();
   }
 
   @override
   void dispose() {
     _sync?.removeListener(_onSyncChanged);
-    _syncDelay?.cancel();
     super.dispose();
   }
 
   void _onSyncChanged() {
-    if (!mounted) return;
-    setState(() {});
-    _updateSyncingDelay();
-  }
-
-  /// Evita parpadeo: «Sincronizando…» solo tras ~1 s en esa fase.
-  void _updateSyncingDelay() {
-    _syncDelay?.cancel();
-    final phase = _sync?.phase;
-    if (phase == SyncPhase.syncing) {
-      _showSyncing = false;
-      _syncDelay = Timer(const Duration(seconds: 1), () {
-        if (!mounted) return;
-        if (_sync?.phase == SyncPhase.syncing) {
-          setState(() => _showSyncing = true);
-        }
-      });
-    } else {
-      _showSyncing = false;
-    }
+    if (mounted) setState(() {});
   }
 
   void _openErrorSheet() {
@@ -114,16 +90,6 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
         icon: Icons.wifi_off_rounded,
         color: syncPendingColor,
         text: text,
-      );
-    }
-
-    // 4. Sincronizando (tras 1 s)
-    if (sync.phase == SyncPhase.syncing && _showSyncing) {
-      return _banner(
-        context,
-        icon: Icons.sync,
-        color: cs.primary,
-        text: 'Sincronizando…',
       );
     }
 

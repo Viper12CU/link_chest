@@ -146,35 +146,16 @@ void main() {
       );
     });
 
-    testWidgets('syncing no se muestra antes de 1 s', (tester) async {
-      sync.debugSetState(active: true, phase: SyncPhase.syncing);
-      await pumpBanner(tester);
-
-      expect(find.text('Sincronizando…'), findsNothing);
-    });
-
-    testWidgets('syncing se muestra tras 1 s si sigue en esa fase', (
-      tester,
-    ) async {
-      sync.debugSetState(active: true, phase: SyncPhase.syncing);
-      await pumpBanner(tester);
-      expect(find.text('Sincronizando…'), findsNothing);
-
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Sincronizando…'), findsOneWidget);
-    });
-
-    testWidgets('syncing que termina antes de 1 s no se muestra', (
+    testWidgets('syncing → sin banner (indicador vive junto al FAB)', (
       tester,
     ) async {
       sync.debugSetState(active: true, phase: SyncPhase.syncing);
       await pumpBanner(tester);
 
-      await tester.pump(const Duration(milliseconds: 500));
-      sync.debugSetState(active: true, phase: SyncPhase.idle);
       await tester.pump(const Duration(seconds: 1));
-
       expect(find.text('Sincronizando…'), findsNothing);
+      expect(find.textContaining('Sin conexión'), findsNothing);
+      expect(find.textContaining('sesión expiró'), findsNothing);
     });
   });
 }
