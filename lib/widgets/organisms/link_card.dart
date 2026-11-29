@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:link_chest/database/models/category_model.dart';
 import 'package:link_chest/providers/category_provider.dart';
 import 'package:link_chest/widgets/atoms/category_badge.dart';
+import 'package:link_chest/widgets/atoms/sync_marker.dart';
 import 'package:provider/provider.dart';
 
 import '../molecules/link_card_menu.dart';
@@ -10,15 +11,17 @@ class LinkCard extends StatefulWidget {
   final String title;
   final String? description;
   final String url;
-  final int? categoryId;
+  final String? categoryId;
   final bool isLocked;
   final VoidCallback? onOpen;
   final VoidCallback? onCopy;
   final VoidCallback? onShare;
   final VoidCallback? onLock;
   final VoidCallback? onDelete;
-  final ValueChanged<int?>? onMoveTo;
+  final ValueChanged<String?>? onMoveTo;
   final VoidCallback? onEdit;
+  final bool isPendingSync;
+  final bool hasSyncError;
 
   const LinkCard({
     super.key,
@@ -34,6 +37,8 @@ class LinkCard extends StatefulWidget {
     this.onDelete,
     this.onMoveTo,
     this.onEdit,
+    this.isPendingSync = false,
+    this.hasSyncError = false,
   });
 
   @override
@@ -41,14 +46,14 @@ class LinkCard extends StatefulWidget {
 }
 
 class _LinkCardState extends State<LinkCard> {
-  late CategoryModel category;
+  CategoryModel? category;
 
   void _loadCategory() {
     final CategoryProvider categoryProvider = Provider.of<CategoryProvider>(
       context,
       listen: false,
     );
-    category = categoryProvider.getById(widget.categoryId!)!;
+    category = categoryProvider.getById(widget.categoryId!);
   }
 
   @override
@@ -101,11 +106,19 @@ class _LinkCardState extends State<LinkCard> {
 
             const SizedBox(height: 5),
 
+            if (widget.isPendingSync || widget.hasSyncError) ...[
+              SyncMarker(
+                isPending: widget.isPendingSync,
+                hasError: widget.hasSyncError,
+              ),
+              const SizedBox(height: 8),
+            ],
+
             // ── Description ──────────────────────────────
             Text(
-              widget.description!.isNotEmpty
-                  ? widget.description!
-                  : 'Sin descripción',
+                    (widget.description?.isNotEmpty ?? false)
+                    ? widget.description!
+                    : 'Sin descripción',
               style: textTheme.bodyMedium!.copyWith(color: Colors.grey),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
@@ -137,7 +150,8 @@ class _LinkCardState extends State<LinkCard> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                if (widget.isLocked) CategoryBadge(category: category),
+                if (widget.isLocked && category != null)
+                  CategoryBadge(category: category!),
               ],
             ),
           ],

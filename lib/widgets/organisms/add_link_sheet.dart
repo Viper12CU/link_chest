@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:link_chest/database/database.dart';
 import 'package:link_chest/providers/category_provider.dart';
 import 'package:link_chest/providers/link_provider.dart';
-import 'package:link_chest/services/local_auth.dart';
 import 'package:link_chest/widgets/atoms/visibility_switch.dart';
+import 'package:link_chest/utils/shared/sync_ui_helpers.dart';
 import 'package:provider/provider.dart';
+import 'package:toastify_flutter/toastify_flutter.dart';
 
 class AddLinkSheet extends StatefulWidget {
   final LinkModel? linkToEdit;
@@ -48,19 +49,10 @@ class AddLinkSheet extends StatefulWidget {
 class _AddLinkSheetState extends State<AddLinkSheet> {
   final _formKey = GlobalKey<FormState>();
   LinkStatus status = LinkStatus.public;
-  int? _selectedCategoryId;
+  String? _selectedCategoryId;
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
   final TextEditingController _urlController = TextEditingController();
-  bool _canAuth = false;
-
-  Future<void> _init() async {
-    final canAuth = await LocalAuthService.canAuthenticate();
-    if (!mounted) return;
-    setState(() {
-      _canAuth = canAuth;
-    });
-  }
 
   @override
   void initState() {
@@ -74,7 +66,6 @@ class _AddLinkSheetState extends State<AddLinkSheet> {
         _urlController.text = widget.linkToEdit!.url;
       });
     }
-    _init();
   }
 
   @override
@@ -90,14 +81,18 @@ class _AddLinkSheetState extends State<AddLinkSheet> {
       orElse: () => widget.initialCategory,
     );
 
-    void handlerSubmit() async {
+    Future<bool> handlerSubmit() async {
+      final now = DateTime.now().toUtc().toIso8601String();
       final newLink = LinkModel(
         id: widget.linkToEdit?.id,
+        userId: widget.linkToEdit?.userId ?? '',
         title: _titleController.text,
         description: _descriptionController.text,
         url: _urlController.text,
-        categoryId: _selectedCategoryId ?? selectedCategory.id!,
+        categoryId: _selectedCategoryId ?? selectedCategory.id ?? '',
         status: status,
+        createdAt: widget.linkToEdit?.createdAt ?? now,
+        updatedAt: now,
       );
 
       if (widget.isEditing && !widget.isShared) {
@@ -105,6 +100,24 @@ class _AddLinkSheetState extends State<AddLinkSheet> {
       } else {
         await linkProvider.add(newLink);
       }
+
+      final String? error = linkProvider.error;
+      if (error != null) {
+        if (context.mounted) {
+          ToastifyFlutter.error(
+            context,
+            message: error,
+            duration: 4,
+            style: ToastStyle.flat,
+          );
+        }
+        return false;
+      }
+
+      if (context.mounted) {
+        await showOfflineSaveToastIfNeeded(context);
+      }
+      return true;
     }
 
     return Padding(
@@ -186,7 +199,7 @@ class _AddLinkSheetState extends State<AddLinkSheet> {
               // ── Category selector ───────────────────────────
               Text('Categoría', style: Theme.of(context).textTheme.labelSmall),
               const SizedBox(height: 6),
-              DropdownButtonFormField<int>(
+              DropdownButtonFormField<String>(
                 initialValue: _selectedCategoryId,
                 hint: Text(widget.initialCategory.title),
                 items: categorys
@@ -220,9 +233,12 @@ class _AddLinkSheetState extends State<AddLinkSheet> {
                 const SizedBox(height: 20),
               // ── Save button ─────────────────────────────────
               ElevatedButton(
-                onPressed: () {
-                  if (_formKey.currentState!.validate()) {
-                    handlerSubmit();
+                onPressed: () async {
+                  if (!_formKey.currentState!.validate()) return;
+                  final ok = await handlerSubmit();
+                  // Solo cierra si el guardado local fue exitoso (pieza 8:
+                  // DefaultCategoryNotReadyException no debe cerrar el form).
+                  if (ok && context.mounted) {
                     Navigator.pop(context);
                   }
                 },
