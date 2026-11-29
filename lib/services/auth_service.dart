@@ -160,6 +160,11 @@ class AuthService {
 
   void _handleAuthState(AuthState state) {
     final Session? session = state.session;
+    debugPrint(
+      '[AuthService] onAuthStateChange: ${state.event} '
+      'reason: ${state.signOutReason?.name ?? '-'} '
+      'session: ${session == null ? 'null' : 'present'}',
+    );
     if (session == null) {
       _setUser(null);
       return;
@@ -303,10 +308,12 @@ class AuthService {
   Future<bool> refreshEmailVerified() async {
     final User? sessionUser = _client.auth.currentUser;
 
-    // Sesión activa: refrescamos token + usuario contra el servidor.
+    // Sesión activa: refrescamos el usuario contra el servidor. Usamos
+    // getUser() y no refreshSession() para no rotar el refresh token en cada
+    // verificación (un refresh fallido cierra la sesión -> signedOut).
     if (sessionUser != null) {
-      await _guard(() => _client.auth.refreshSession());
-      final User? refreshed = _client.auth.currentUser;
+      final UserResponse response = await _guard(() => _client.auth.getUser());
+      final User? refreshed = response.user;
       if (refreshed == null) return false;
       _setUser(AppUser.fromUser(refreshed));
       return refreshed.emailConfirmedAt != null;
