@@ -386,10 +386,15 @@ class SyncEngine {
 
   static bool isAuthError(Object error) {
     if (error is SyncAuthException) return true;
+    final name = error.runtimeType.toString();
+    // AuthRetryableFetchException es un fallo de red, no de sesión: no debe
+    // gatillar un refresh del token.
+    if (name.contains('AuthRetryable')) return false;
     final code = postgresCode(error);
     if (code == 'PGRST301' || code == '401') return true;
-    final name = error.runtimeType.toString();
-    return name.contains('AuthException') || name.contains('AuthRetryable');
+    // Excepciones de gotrue (AuthApiException, AuthSessionMissingException,
+    // AuthInvalidJwtException, ...): todas empiezan por "Auth".
+    return name.startsWith('Auth') && name.endsWith('Exception');
   }
 
   static bool isNetworkError(Object error) {
