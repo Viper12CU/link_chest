@@ -111,7 +111,7 @@ class _SyncErrorSheetState extends State<SyncErrorSheet> {
                     ),
                     decoration: BoxDecoration(
                       color: theme.scaffoldBackgroundColor,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: theme.colorScheme.outline),
                     ),
                     child: Row(

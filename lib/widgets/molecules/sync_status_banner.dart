@@ -1,12 +1,12 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:link_chest/services/sync/sync_service.dart';
+import 'package:link_chest/utils/shared/sync_ui_helpers.dart';
 import 'package:link_chest/widgets/pages/login_page.dart';
 import 'package:link_chest/widgets/molecules/sync_error_sheet.dart';
 
 /// Banner de estado de sincronización en la pantalla principal.
-/// Prioridad: needsLogin → errores → offline → syncing (>1 s) → nada.
+/// Prioridad: needsLogin → errores → offline → nada.
+/// El estado «syncing» se muestra como indicador junto al FAB, no aquí.
 class SyncStatusBanner extends StatefulWidget {
   const SyncStatusBanner({super.key});
 
@@ -15,8 +15,6 @@ class SyncStatusBanner extends StatefulWidget {
 }
 
 class _SyncStatusBannerState extends State<SyncStatusBanner> {
-  Timer? _syncDelay;
-  bool _showSyncing = false;
   SyncService? _sync;
 
   @override
@@ -24,37 +22,16 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
     super.initState();
     _sync = SyncService.instance;
     _sync!.addListener(_onSyncChanged);
-    _updateSyncingDelay();
   }
 
   @override
   void dispose() {
     _sync?.removeListener(_onSyncChanged);
-    _syncDelay?.cancel();
     super.dispose();
   }
 
   void _onSyncChanged() {
-    if (!mounted) return;
-    setState(() {});
-    _updateSyncingDelay();
-  }
-
-  /// Evita parpadeo: «Sincronizando…» solo tras ~1 s en esa fase.
-  void _updateSyncingDelay() {
-    _syncDelay?.cancel();
-    final phase = _sync?.phase;
-    if (phase == SyncPhase.syncing) {
-      _showSyncing = false;
-      _syncDelay = Timer(const Duration(seconds: 1), () {
-        if (!mounted) return;
-        if (_sync?.phase == SyncPhase.syncing) {
-          setState(() => _showSyncing = true);
-        }
-      });
-    } else {
-      _showSyncing = false;
-    }
+    if (mounted) setState(() {});
   }
 
   void _openErrorSheet() {
@@ -81,6 +58,7 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
         context,
         icon: Icons.lock_outline,
         color: cs.error,
+        tinted: true,
         text: 'Tu sesión expiró. Inicia sesión para sincronizar',
         actionLabel: 'Iniciar sesión',
         onAction: _goToLogin,
@@ -94,6 +72,7 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
         context,
         icon: Icons.error_outline,
         color: cs.error,
+        tinted: true,
         text: errors == 1
             ? '1 cambio no se pudo sincronizar'
             : '$errors cambios no se pudieron sincronizar',
@@ -111,18 +90,8 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
       return _banner(
         context,
         icon: Icons.wifi_off_rounded,
-        color: const Color(0xFFE0A100),
+        color: syncPendingColor,
         text: text,
-      );
-    }
-
-    // 4. Sincronizando (tras 1 s)
-    if (sync.phase == SyncPhase.syncing && _showSyncing) {
-      return _banner(
-        context,
-        icon: Icons.sync,
-        color: cs.primary,
-        text: 'Sincronizando…',
       );
     }
 
@@ -134,30 +103,43 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
     required IconData icon,
     required Color color,
     required String text,
+    bool tinted = false,
     String? actionLabel,
     VoidCallback? onAction,
   }) {
     final ThemeData theme = Theme.of(context);
+    final ColorScheme cs = theme.colorScheme;
 
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      margin: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        color: tinted ? color.withValues(alpha: 0.08) : cs.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: tinted ? color.withValues(alpha: 0.20) : cs.outline,
+        ),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 10),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 18, color: color),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               text,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurface,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: cs.onSurface,
                 fontWeight: FontWeight.w500,
+                height: 1.3,
               ),
             ),
           ),
@@ -173,7 +155,10 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
               ),
               child: Text(
                 actionLabel,
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],

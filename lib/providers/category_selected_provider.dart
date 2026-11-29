@@ -15,7 +15,11 @@ class CategorySelectedProvider extends ChangeNotifier {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     // v1 guardaba int; v2 guarda String (UUID). Si es int viejo, se ignora.
-    _selectedId = prefs.getString(_prefsKey);
+    final raw = prefs.get(_prefsKey);
+    _selectedId = raw is String ? raw : null;
+    if (raw != null && raw is! String) {
+      await prefs.remove(_prefsKey);
+    }
     notifyListeners();
   }
 

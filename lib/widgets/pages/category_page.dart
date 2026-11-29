@@ -12,6 +12,7 @@ import 'package:link_chest/widgets/atoms/custom_appbar.dart';
 import 'package:link_chest/widgets/atoms/smooth_fab.dart';
 import 'package:link_chest/widgets/organisms/add_link_sheet.dart';
 import 'package:link_chest/widgets/organisms/category_drawer.dart';
+import 'package:link_chest/widgets/molecules/sync_fab_indicator.dart';
 import 'package:link_chest/widgets/molecules/sync_status_banner.dart';
 import 'package:link_chest/widgets/templates/category_template.dart';
 import 'package:provider/provider.dart';
@@ -136,7 +137,14 @@ class _CategoryPageState extends State<CategoryPage> {
           ],
         ),
       ),
-      floatingActionButton: addButton(context, categoryColor),
+      floatingActionButton: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.bottomRight,
+        children: [
+          const Positioned(right: 8, bottom: 8, child: SyncFabIndicator()),
+          addButton(context, categoryColor),
+        ],
+      ),
     );
   }
 
