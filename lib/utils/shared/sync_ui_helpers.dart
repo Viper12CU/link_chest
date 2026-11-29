@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:link_chest/services/sync/sync_service.dart';
 import 'package:toastify_flutter/toastify_flutter.dart';
 
+/// Ámbar de estado «pendiente» usado en marcadores y banner (mismo tono que
+/// el pill «Sin verificar» del perfil).
+const Color syncPendingColor = Color(0xFFE0A100);
+
 /// Traduce `sync_error` crudo a texto claro para el usuario.
 String humanSyncError(String raw) {
   final code = _postgresCode(raw);

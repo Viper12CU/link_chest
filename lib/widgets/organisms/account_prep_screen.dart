@@ -78,9 +78,41 @@ class _AccountPrepScreenState extends State<AccountPrepScreen> {
     );
   }
 
+  Widget _iconBox(BuildContext context, IconData icon, Color color) {
+    return Container(
+      width: 64,
+      height: 64,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Icon(icon, size: 30, color: color),
+    );
+  }
+
+  Widget _title(BuildContext context, String text) {
+    return Text(
+      text,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.headlineSmall,
+    );
+  }
+
+  Widget _subtitle(BuildContext context, String text) {
+    return Text(
+      text,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+        height: 1.4,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final ColorScheme cs = theme.colorScheme;
     final phase = _sync.phase;
     final bool offline = phase == SyncPhase.offline;
     final bool failed = phase == SyncPhase.error;
@@ -97,51 +129,31 @@ class _AccountPrepScreenState extends State<AccountPrepScreen> {
             children: [
               if (preparing) ...[
                 const CircularProgressIndicator(),
-                const SizedBox(height: 20),
-                Text(
-                  'Preparando tu cuenta…',
-                  style: theme.textTheme.titleMedium,
-                  textAlign: TextAlign.center,
-                ),
+                const SizedBox(height: 24),
+                _title(context, 'Preparando tu cuenta…'),
                 const SizedBox(height: 8),
-                Text(
+                _subtitle(
+                  context,
                   'La primera sincronización cargará tus datos en este dispositivo.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.center,
                 ),
               ] else if (offline) ...[
-                Icon(
-                  Icons.wifi_off_rounded,
-                  size: 48,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Necesitas conexión para preparar tu cuenta por primera vez.',
-                  style: theme.textTheme.titleMedium,
-                  textAlign: TextAlign.center,
-                ),
+                _iconBox(context, Icons.wifi_off_rounded, cs.onSurfaceVariant),
                 const SizedBox(height: 20),
+                _title(
+                  context,
+                  'Necesitas conexión para preparar tu cuenta por primera vez.',
+                ),
+                const SizedBox(height: 24),
                 ElevatedButton.icon(
                   onPressed: _retry,
                   icon: const Icon(Icons.refresh_rounded),
                   label: const Text('Reintentar'),
                 ),
               ] else if (needsLogin) ...[
-                Icon(
-                  Icons.lock_outline,
-                  size: 48,
-                  color: theme.colorScheme.error,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Tu sesión expiró. Inicia sesión para continuar.',
-                  style: theme.textTheme.titleMedium,
-                  textAlign: TextAlign.center,
-                ),
+                _iconBox(context, Icons.lock_outline, cs.error),
                 const SizedBox(height: 20),
+                _title(context, 'Tu sesión expiró. Inicia sesión para continuar.'),
+                const SizedBox(height: 24),
                 ElevatedButton.icon(
                   onPressed: () {
                     Navigator.of(context).pushReplacement(
@@ -156,26 +168,12 @@ class _AccountPrepScreenState extends State<AccountPrepScreen> {
                   label: const Text('Iniciar sesión'),
                 ),
               ] else if (failed) ...[
-                Icon(
-                  Icons.error_outline,
-                  size: 48,
-                  color: theme.colorScheme.error,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'No se pudo preparar tu cuenta',
-                  style: theme.textTheme.titleMedium,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Revisa tu conexión e inténtalo de nuevo.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
+                _iconBox(context, Icons.error_outline, cs.error),
                 const SizedBox(height: 20),
+                _title(context, 'No se pudo preparar tu cuenta'),
+                const SizedBox(height: 8),
+                _subtitle(context, 'Revisa tu conexión e inténtalo de nuevo.'),
+                const SizedBox(height: 24),
                 ElevatedButton.icon(
                   onPressed: _retry,
                   icon: const Icon(Icons.refresh_rounded),

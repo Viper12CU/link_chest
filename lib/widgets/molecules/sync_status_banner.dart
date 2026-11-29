@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:link_chest/services/sync/sync_service.dart';
+import 'package:link_chest/utils/shared/sync_ui_helpers.dart';
 import 'package:link_chest/widgets/pages/login_page.dart';
 import 'package:link_chest/widgets/molecules/sync_error_sheet.dart';
 
@@ -111,7 +112,7 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
       return _banner(
         context,
         icon: Icons.wifi_off_rounded,
-        color: const Color(0xFFE0A100),
+        color: syncPendingColor,
         text: text,
       );
     }
@@ -138,26 +139,36 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
     VoidCallback? onAction,
   }) {
     final ThemeData theme = Theme.of(context);
+    final ColorScheme cs = theme.colorScheme;
 
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      margin: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border(left: BorderSide(color: color, width: 3)),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 10),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 18, color: color),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               text,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurface,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: cs.onSurface,
                 fontWeight: FontWeight.w500,
+                height: 1.3,
               ),
             ),
           ),
@@ -173,7 +184,10 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
               ),
               child: Text(
                 actionLabel,
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
