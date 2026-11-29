@@ -58,6 +58,7 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
         context,
         icon: Icons.lock_outline,
         color: cs.error,
+        tinted: true,
         text: 'Tu sesión expiró. Inicia sesión para sincronizar',
         actionLabel: 'Iniciar sesión',
         onAction: _goToLogin,
@@ -71,6 +72,7 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
         context,
         icon: Icons.error_outline,
         color: cs.error,
+        tinted: true,
         text: errors == 1
             ? '1 cambio no se pudo sincronizar'
             : '$errors cambios no se pudieron sincronizar',
@@ -101,6 +103,7 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
     required IconData icon,
     required Color color,
     required String text,
+    bool tinted = false,
     String? actionLabel,
     VoidCallback? onAction,
   }) {
@@ -112,9 +115,11 @@ class _SyncStatusBannerState extends State<SyncStatusBanner> {
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 0),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: cs.surface,
+        color: tinted ? color.withValues(alpha: 0.08) : cs.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border(left: BorderSide(color: color, width: 3)),
+        border: Border.all(
+          color: tinted ? color.withValues(alpha: 0.20) : cs.outline,
+        ),
       ),
       child: Row(
         children: [
