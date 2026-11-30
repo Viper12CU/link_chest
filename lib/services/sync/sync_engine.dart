@@ -7,6 +7,7 @@ import 'package:link_chest/database/repositories/repositories.dart';
 import 'package:link_chest/database/repositories/sqlite_repositories.dart';
 import 'package:link_chest/services/sync/remote_sync_api.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Excepción de sesión inválida (401 / token vencido).
 class SyncAuthException implements Exception {
@@ -64,8 +65,7 @@ class SyncEngine {
 
   late final CategoryRepository _categories =
       SqliteCategoryRepository.withHelper(helper);
-  late final LinkRepository _links =
-      SqliteLinkRepository.withHelper(helper);
+  late final LinkRepository _links = SqliteLinkRepository.withHelper(helper);
 
   Database get _db => helper.db;
 
@@ -348,9 +348,7 @@ class SyncEngine {
       'title': row['title'] as String? ?? '',
       'icon': row['icon'] as String? ?? '📂',
       'color': row['color'] as String? ?? '#000000ff',
-      'is_default': row['is_default'] == true || row['is_default'] == 1
-          ? 1
-          : 0,
+      'is_default': row['is_default'] == true || row['is_default'] == 1 ? 1 : 0,
       'created_at': row['created_at'] as String? ?? now,
       'updated_at': row['updated_at'] as String? ?? now,
       'dirty': 0,
@@ -386,20 +384,22 @@ class SyncEngine {
 
   static bool isAuthError(Object error) {
     if (error is SyncAuthException) return true;
-    final name = error.runtimeType.toString();
-    // AuthRetryableFetchException es un fallo de red, no de sesión: no debe
-    // gatillar un refresh del token.
-    if (name.contains('AuthRetryable')) return false;
-    final code = postgresCode(error);
-    if (code == 'PGRST301' || code == '401') return true;
-    // Excepciones de gotrue (AuthApiException, AuthSessionMissingException,
-    // AuthInvalidJwtException, ...): todas empiezan por "Auth".
-    return name.startsWith('Auth') && name.endsWith('Exception');
+    // Un fallo de transporte nunca es un problema de sesión.
+    if (error is SupabaseTransportException) return false;
+    // AuthRetryableFetchException/ApiException son fallos transitorios: no
+    // deben gatillar un refresco ni cerrar la sesión.
+    if (error is AuthRetryableException) return false;
+    if (error is AuthException) return true;
+    if (error is PostgrestApiException) {
+      return error.statusCode == 401 || error.errorCode == 'PGRST301';
+    }
+    return false;
   }
 
   static bool isNetworkError(Object error) {
     if (error is SyncNetworkException) return true;
     if (error is TimeoutException) return true;
+    if (error is SupabaseTransportException) return true;
     final text = error.toString().toLowerCase();
     return text.contains('socket') ||
         text.contains('timeout') ||
@@ -410,11 +410,7 @@ class SyncEngine {
   }
 
   static String? postgresCode(Object error) {
-    try {
-      // ignore: avoid_dynamic_calls
-      final dynamic code = (error as dynamic).code;
-      if (code is String) return code;
-    } catch (_) {}
+    if (error is PostgrestApiException) return error.errorCode;
     return null;
   }
 }
