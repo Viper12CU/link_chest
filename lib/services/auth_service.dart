@@ -45,7 +45,7 @@ class AppUser {
 
   /// Traduce un [User] de Supabase al modelo de la app.
   factory AppUser.fromUser(User user) {
-    final Map<String, dynamic> meta = user.userMetadata ?? const {};
+    final Map<String, dynamic> meta = user.userMetadata;
     final String? email = user.email;
 
     String? name = _metaString(meta, 'display_name');
@@ -60,10 +60,9 @@ class AppUser {
       displayName: name,
       email: email,
       emailVerified: user.emailConfirmedAt != null,
-      hasPasswordProvider:
-          (user.identities ?? const <UserIdentity>[]).any(
-            (UserIdentity identity) => identity.provider == 'email',
-          ),
+      hasPasswordProvider: (user.identities ?? const <UserIdentity>[]).any(
+        (UserIdentity identity) => identity.provider == 'email',
+      ),
     );
   }
 
@@ -152,7 +151,9 @@ class AuthService {
 
     final String iosClientId = AppConfig.googleClientId.trim();
     await GoogleSignIn.instance.initialize(
-      serverClientId: _googleServerClientId.isEmpty ? null : _googleServerClientId,
+      serverClientId: _googleServerClientId.isEmpty
+          ? null
+          : _googleServerClientId,
       clientId: iosClientId.isEmpty ? null : iosClientId,
     );
     _googleInitialized = true;
@@ -160,9 +161,12 @@ class AuthService {
 
   void _handleAuthState(AuthState state) {
     final Session? session = state.session;
+    final String reason = state is AuthSignedOut
+        ? (state.reason?.name ?? '-')
+        : '-';
     debugPrint(
       '[AuthService] onAuthStateChange: ${state.event} '
-      'reason: ${state.signOutReason?.name ?? '-'} '
+      'reason: $reason '
       'session: ${session == null ? 'null' : 'present'}',
     );
     if (session == null) {
@@ -267,17 +271,11 @@ class AuthService {
     final String mail = email.trim();
     debugPrint('[AuthService] signInWithEmail(email: $mail)');
 
-    final AuthResponse response = await _guard(
+    final Session session = await _guard(
       () => _client.auth.signInWithPassword(email: mail, password: password),
     );
 
-    final User? user = response.user;
-    if (user == null) {
-      throw const AuthFailure(
-        'No pudimos iniciar sesión. Inténtalo de nuevo.',
-        code: 'signin_failed',
-      );
-    }
+    final User user = session.user;
 
     _clearPending();
     final AppUser appUser = AppUser.fromUser(user);
@@ -300,9 +298,7 @@ class AuthService {
     }
 
     debugPrint('[AuthService] sendEmailVerification(email: $mail)');
-    await _guard(
-      () => _client.auth.resend(type: OtpType.signup, email: mail),
-    );
+    await _guard(() => _client.auth.resend(type: OtpType.signup, email: mail));
   }
 
   Future<bool> refreshEmailVerified() async {
@@ -327,19 +323,18 @@ class AuthService {
     }
 
     try {
-      final AuthResponse response = await _client.auth.signInWithPassword(
+      final Session session = await _client.auth.signInWithPassword(
         email: pending.email!,
         password: password,
       );
-      final User? user = response.user;
-      if (user == null) return false;
+      final User user = session.user;
 
       _clearPending();
       _setUser(AppUser.fromUser(user));
       return user.emailConfirmedAt != null;
     } on AuthException catch (e) {
-      if (e.code == 'email_not_confirmed') return false;
-      throw AuthFailure(_messageFor(e), code: e.code ?? 'unknown');
+      if (e.errorCode == 'email_not_confirmed') return false;
+      throw AuthFailure(_messageFor(e), code: e.errorCode ?? 'unknown');
     }
   }
 
@@ -395,10 +390,7 @@ class AuthService {
       );
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) return null;
-      throw AuthFailure(
-        _googleMessageFor(e),
-        code: 'google_${e.code.name}',
-      );
+      throw AuthFailure(_googleMessageFor(e), code: 'google_${e.code.name}');
     }
 
     final String? idToken = account.authentication.idToken;
@@ -421,7 +413,7 @@ class AuthService {
       debugPrint('[AuthService] no se pudo obtener access token de Google: $e');
     }
 
-    final AuthResponse response = await _guard(
+    final Session session = await _guard(
       () => _client.auth.signInWithIdToken(
         provider: OAuthProvider.google,
         idToken: idToken,
@@ -429,13 +421,7 @@ class AuthService {
       ),
     );
 
-    final User? user = response.user;
-    if (user == null) {
-      throw const AuthFailure(
-        'No pudimos iniciar sesión con Google.',
-        code: 'google_signin_failed',
-      );
-    }
+    final User user = session.user;
 
     _clearPending();
     final AppUser appUser = AppUser.fromUser(user);
@@ -492,13 +478,13 @@ class AuthService {
       );
     }
 
-    final FunctionResponse response = await _guard(
+    final FunctionsResponse response = await _guard(
       () => _client.functions.invoke('delete-account'),
     );
 
-    if (response.status < 200 || response.status >= 300) {
+    if (response.statusCode < 200 || response.statusCode >= 300) {
       throw AuthFailure(
-        _messageFromFunctionStatus(response.status),
+        _messageFromFunctionStatus(response.statusCode),
         code: 'delete_account_failed',
       );
     }
@@ -537,7 +523,7 @@ class AuthService {
     try {
       return await action();
     } on AuthException catch (e) {
-      throw AuthFailure(_messageFor(e), code: e.code ?? 'unknown');
+      throw AuthFailure(_messageFor(e), code: e.errorCode ?? 'unknown');
     } on AuthFailure {
       rethrow;
     } catch (e) {
@@ -550,7 +536,7 @@ class AuthService {
   }
 
   String _messageFor(AuthException e) {
-    switch (e.code) {
+    switch (e.errorCode) {
       case 'invalid_credentials':
         return 'Correo o contraseña incorrectos.';
       case 'email_not_confirmed':

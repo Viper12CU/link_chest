@@ -7,30 +7,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// sesión (incluido el refresh token) en texto plano. Este adaptador usa
 /// `flutter_secure_storage`: Keychain en iOS/macOS, cifrado con AES-GCM en
 /// Android.
-class SecureLocalStorage extends LocalStorage {
-  SecureLocalStorage({required this.persistSessionKey});
-
-  final String persistSessionKey;
+class SecureLocalStorage extends AuthAsyncStorage {
+  const SecureLocalStorage();
 
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
 
   @override
-  Future<void> initialize() async {}
+  Future<String?> getItem(String key) => _storage.read(key: key);
 
   @override
-  Future<bool> hasAccessToken() async {
-    final String? value = await _storage.read(key: persistSessionKey);
-    return value != null && value.isNotEmpty;
-  }
+  Future<void> setItem(String key, String value) =>
+      _storage.write(key: key, value: value);
 
   @override
-  Future<String?> accessToken() => _storage.read(key: persistSessionKey);
-
-  @override
-  Future<void> removePersistedSession() =>
-      _storage.delete(key: persistSessionKey);
-
-  @override
-  Future<void> persistSession(String persistSessionString) =>
-      _storage.write(key: persistSessionKey, value: persistSessionString);
+  Future<void> removeItem(String key) => _storage.delete(key: key);
 }

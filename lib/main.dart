@@ -36,11 +36,10 @@ void main() async {
       autoRefreshToken: true,
       persistSession: true,
       // La sesión (refresh token) no debe vivir en texto plano.
-      localStorage: SecureLocalStorage(
-        persistSessionKey:
-            'sb-${Uri.parse(AppConfig.supabaseUrl).host.split('.').first}'
-            '-auth-token',
-      ),
+      asyncStorage: const SecureLocalStorage(),
+      storageKey:
+          'sb-${Uri.parse(AppConfig.supabaseUrl).host.split('.').first}'
+          '-auth-token',
     ),
   );
 
