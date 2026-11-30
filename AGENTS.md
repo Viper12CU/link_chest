@@ -11,7 +11,12 @@ flutter analyze
 flutter test
 dart run flutenv run # injects .env as --dart-define (required for Supabase config)
 dart run flutenv build apk --release
+supabase start # local DB from supabase/migrations (Docker; CLI >= 3.0.0)
+supabase gen types --lang dart > lib/supabase_schema.g.dart
 ```
+
+`lib/supabase_schema.g.dart` is generated; never edit it by hand. Regenerate after any
+`schema` migration or dashboard change.
 
 ## Architecture
 
@@ -54,8 +59,11 @@ reactive bridge via `userChanges` / `pendingUserChanges`.
 - **Config** (`AppConfig`, resolved from `--dart-define` first, then `.env`):
   `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GOOGLE_SERVER_CLIENT_ID` (Web client id).
   iOS Google client id not configured (out of scope); `GOOGLE_CLIENT_ID` resolve empty.
-- **Session persistence** uses `SecureLocalStorage` (`flutter_secure_storage`), not
-  SharedPreferences.
+- **Session persistence** uses `SecureLocalStorage` (`flutter_secure_storage`) as an
+  `AuthAsyncStorage`, not SharedPreferences. The key stays `sb-<project-ref>-auth-token`.
+  `supabase_flutter 3.0.0-dev.18` pins the prerelease with the clock-skew fix: session expiry
+  counts from `Session.receivedAt` + `expiresIn`, so a phone clock ahead of the server no longer
+  expires a fresh token. Do not downgrade to `supabase_flutter` v2.
 - **Account deletion** calls the `delete-account` Edge Function (`supabase/functions/delete-account`),
   because `auth.admin.deleteUser` requires the service_role key.
 - **Google provider** must be enabled in the Supabase dashboard (Client ID = Web client id +
@@ -68,6 +76,11 @@ reactive bridge via `userChanges` / `pendingUserChanges`.
 - DAOs: `CategoryDao`, `LinkDao`.
 - Models: `CategoryModel`, `LinkModel`.
 - Initialized on app boot: `await DatabaseHelper().init()`.
+- Remote sync uses the typed PostgREST API (`table(Categories.table)` / `table(Links.table)`)
+  backed by `lib/supabase_schema.g.dart`.
+- Supabase exceptions in v3 are typed: use `PostgrestApiException.errorCode`/`statusCode`,
+  `AuthException.errorCode`, `FunctionsException` and `SupabaseTransportException`; avoid
+  runtime-type-name string checks.
 
 ## Pages & Navigation
 
@@ -91,3 +104,5 @@ Navigation uses `Navigator.pushReplacement` / `Navigator.push` with `navigatorKe
 - **`CardMenu`** (`lib/widgets/molecules/link_card_menu.dart`) defines `MenuAction` enum with 5 actions: copy, share, lock, move, delete.
 - **`LinkCard`** (`lib/widgets/organisms/link_card.dart`) composes `CardMenu` and accepts callbacks: `onOpen`, `onCopy`, `onShare`, `onLock`, `onDelete`, `onMoveTo`.
 - **Supabase default SMTP only emails project team members, 2/hour.** Real users need a custom SMTP provider.
+- **Supabase typed API is experimental**: files calling `.table()` need
+  `// ignore_for_file: experimental_member_use`, as the generated schema already does.
