@@ -73,34 +73,49 @@ class SyncService extends ChangeNotifier {
   bool get isRunning => _running;
   String? get userId => _userId;
 
-  bool get initialSyncDone =>
-      _helper.getSyncState('initial_sync_done') == '1';
+  bool get initialSyncDone => _helper.getSyncState('initial_sync_done') == '1';
 
   String? get lastSyncedAt => _helper.getSyncState('last_synced_at');
 
   /// Filas con `dirty = 1` y sin `sync_error`.
   int get pendingCount {
-    final c = _helper.db.select(
-      'SELECT COUNT(*) AS n FROM ${DatabaseHelper.tableCategories} '
-      'WHERE dirty = 1 AND sync_error IS NULL;',
-    ).first['n'] as int;
-    final l = _helper.db.select(
-      'SELECT COUNT(*) AS n FROM ${DatabaseHelper.tableLinks} '
-      'WHERE dirty = 1 AND sync_error IS NULL;',
-    ).first['n'] as int;
+    final c =
+        _helper.db
+                .select(
+                  'SELECT COUNT(*) AS n FROM ${DatabaseHelper.tableCategories} '
+                  'WHERE dirty = 1 AND sync_error IS NULL;',
+                )
+                .first['n']
+            as int;
+    final l =
+        _helper.db
+                .select(
+                  'SELECT COUNT(*) AS n FROM ${DatabaseHelper.tableLinks} '
+                  'WHERE dirty = 1 AND sync_error IS NULL;',
+                )
+                .first['n']
+            as int;
     return c + l;
   }
 
   /// Filas con `sync_error` (fallo definitivo).
   int get errorCount {
-    final c = _helper.db.select(
-      'SELECT COUNT(*) AS n FROM ${DatabaseHelper.tableCategories} '
-      'WHERE sync_error IS NOT NULL;',
-    ).first['n'] as int;
-    final l = _helper.db.select(
-      'SELECT COUNT(*) AS n FROM ${DatabaseHelper.tableLinks} '
-      'WHERE sync_error IS NOT NULL;',
-    ).first['n'] as int;
+    final c =
+        _helper.db
+                .select(
+                  'SELECT COUNT(*) AS n FROM ${DatabaseHelper.tableCategories} '
+                  'WHERE sync_error IS NOT NULL;',
+                )
+                .first['n']
+            as int;
+    final l =
+        _helper.db
+                .select(
+                  'SELECT COUNT(*) AS n FROM ${DatabaseHelper.tableLinks} '
+                  'WHERE sync_error IS NOT NULL;',
+                )
+                .first['n']
+            as int;
     return c + l;
   }
 
@@ -374,8 +389,10 @@ class SyncService extends ChangeNotifier {
   void _scheduleRetry() {
     if (!_active) return;
     _retry?.cancel();
-    final delay = retryDelays[
-        _retryIndex < retryDelays.length ? _retryIndex : retryDelays.length - 1];
+    final delay =
+        retryDelays[_retryIndex < retryDelays.length
+            ? _retryIndex
+            : retryDelays.length - 1];
     _retryIndex++;
     _retry = Timer(delay, () {
       unawaited(syncNow());
@@ -397,9 +414,7 @@ class SyncService extends ChangeNotifier {
   void _watchConnectivity() {
     _connectivitySub?.cancel();
     _connectivitySub = Connectivity().onConnectivityChanged.listen((results) {
-      final online = results.any(
-        (r) => r != ConnectivityResult.none,
-      );
+      final online = results.any((r) => r != ConnectivityResult.none);
       if (online && _active) {
         _resetRetryBackoff();
         unawaited(syncNow());
@@ -420,8 +435,8 @@ class SyncService extends ChangeNotifier {
   Future<bool> _tryRenewSession() async {
     try {
       final client = Supabase.instance.client;
-      final res = await client.auth.refreshSession();
-      return res.session != null;
+      await client.auth.refreshSession();
+      return true;
     } catch (e) {
       debugPrint('[SyncService] renew failed: $e');
       return false;
