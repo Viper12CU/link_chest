@@ -8,6 +8,7 @@ import 'package:link_chest/services/sync/remote_sync_api.dart';
 import 'package:link_chest/services/sync/sync_engine.dart';
 import 'package:link_chest/services/sync/sync_service.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 // ─── Fake de red ─────────────────────────────────────────────────────────────
 
@@ -103,17 +104,7 @@ class FakeRemoteSyncApi implements RemoteSyncApi {
     return filtered.take(limit).map((r) => Map.of(r)).toList();
   }
 
-  String _at(Map<String, dynamic> row) =>
-      row['updated_at'] as String? ?? '';
-}
-
-class _FakePostgrestError implements Exception {
-  _FakePostgrestError(this.code, [this.message = 'error']);
-  final String code;
-  final String message;
-
-  @override
-  String toString() => 'PostgrestException($code): $message';
+  String _at(Map<String, dynamic> row) => row['updated_at'] as String? ?? '';
 }
 
 // ─── Helpers de datos ────────────────────────────────────────────────────────
@@ -177,7 +168,12 @@ void main() {
     categories = CategoryDao(helper);
     links = LinkDao(helper);
     api = FakeRemoteSyncApi();
-    engine = SyncEngine(helper: helper, api: api, uploadBatch: 100, downloadBatch: 500);
+    engine = SyncEngine(
+      helper: helper,
+      api: api,
+      uploadBatch: 100,
+      downloadBatch: 500,
+    );
 
     categories.updateFromServer(
       cat(id: defaultCatId, title: 'Sin categoría', isDefault: true),
@@ -244,10 +240,18 @@ void main() {
       api.onUpsertLinks = (rows) {
         if (rows.length > 1) {
           // Lote completo falla (RLS) → engine reintenta fila a fila.
-          return _FakePostgrestError('42501', 'row-level security');
+          return const PostgrestApiException(
+            message: 'row-level security',
+            statusCode: 403,
+            errorCode: '42501',
+          );
         }
         if (rows.single['id'] == bad) {
-          return _FakePostgrestError('42501', 'rls on bad row');
+          return const PostgrestApiException(
+            message: 'rls on bad row',
+            statusCode: 403,
+            errorCode: '42501',
+          );
         }
         return null;
       };
@@ -258,10 +262,7 @@ void main() {
       // La fila culpable queda con sync_error (getDirty la excluye);
       // dirty puede seguir en 1 hasta que el usuario corrija.
       expect(links.getById(bad)!.syncError, isNotNull);
-      expect(
-        links.getDirty().any((l) => l.id == bad),
-        isFalse,
-      );
+      expect(links.getDirty().any((l) => l.id == bad), isFalse);
       expect(api.links.containsKey(good), isTrue);
       expect(api.links.containsKey(bad), isFalse);
     });
@@ -418,6 +419,33 @@ void main() {
         () => links.insert(link(categoryId: 'x')),
         throwsA(isA<DefaultCategoryNotReadyException>()),
       );
+    });
+  });
+
+  group('clasificación de errores Supabase v3', () {
+    test('un 401 de PostgREST es error de sesión', () {
+      const error = PostgrestApiException(
+        message: 'JWT expired',
+        statusCode: 401,
+        errorCode: 'PGRST301',
+      );
+
+      expect(SyncEngine.isAuthError(error), isTrue);
+      expect(SyncEngine.isNetworkError(error), isFalse);
+    });
+
+    test('un fallo de transporte es red, no sesión', () {
+      const error = PostgrestTransportException('sin conexión');
+
+      expect(SyncEngine.isAuthError(error), isFalse);
+      expect(SyncEngine.isNetworkError(error), isTrue);
+    });
+
+    test('un auth retryable no cierra la sesión', () {
+      final error = AuthRetryableFetchException();
+
+      expect(SyncEngine.isAuthError(error), isFalse);
+      expect(SyncEngine.isNetworkError(error), isTrue);
     });
   });
 
